@@ -69,7 +69,7 @@ const oggettoDa = (o) => (typeof o === 'string'
   });
 
 const incantesimoDa = (i) => (typeof i === 'string'
-  ? { id: generaIdUnivoco(), slug: '', nome: i, livello: 0, scuola: '', tempoLancio: '', gittata: '', componenti: '', durata: '', concentrazione: false, rituale: false, descrizione: '', preparato: true }
+  ? { id: generaIdUnivoco(), slug: '', nome: i, nomeInglese: '', livello: 0, scuola: '', tempoLancio: '', gittata: '', componenti: '', durata: '', concentrazione: false, rituale: false, descrizione: '', livelliSuperiori: '', preparato: true }
   : { id: i.id || generaIdUnivoco(), preparato: i.preparato !== false, ...i });
 
 /** Migrazione modello 1.x -> 2.0: completa i campi mancanti senza perdere dati. */

@@ -3,11 +3,8 @@ import { useCharacterStore, generaIdUnivoco } from '../../store/useCharacterStor
 import { cdIncantesimi, bonusAttaccoIncantesimi, caratteristicaIncantesimi , formattaBonus } from '../../utils/rules';
 import { Sezione, Modale, Chip } from '../ui/comuni';
 
-const SCUOLE = {
-  Abjuration: 'Abiurazione', Conjuration: 'Evocazione', Divination: 'Divinazione',
-  Enchantment: 'Ammaliamento', Evocation: 'Invocazione', Illusion: 'Illusione',
-  Necromancy: 'Necromanzia', Transmutation: 'Trasmutazione',
-};
+const normalizzaRicerca = (testo) => String(testo || '')
+  .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export default function SpellsSection({ personaggioId }) {
   const aggiornaPersonaggio = useCharacterStore((s) => s.aggiornaPersonaggio);
@@ -18,20 +15,39 @@ export default function SpellsSection({ personaggioId }) {
   const [formLibero, setFormLibero] = useState(null);
   const [messaggio, setMessaggio] = useState('');
   const [catalogo, setCatalogo] = useState([]);
+  const haIncantesimiDaAggiornare = (personaggio?.incantesimi || [])
+    .some((i) => i.slug && !i.nomeInglese);
   useEffect(() => {
-    if (ricerca.trim().length >= 2 && catalogo.length === 0) {
+    if ((ricerca.trim().length >= 2 || haIncantesimiDaAggiornare) && catalogo.length === 0) {
       import('../../data/spellsSrd.json').then((m) => setCatalogo(m.default));
     }
-  }, [ricerca, catalogo.length]);
+  }, [ricerca, catalogo.length, haIncantesimiDaAggiornare]);
+
+  // Schede salvate col catalogo inglese: aggiorna i testi in italiano
+  // per slug, conservando id e stato preparato.
+  useEffect(() => {
+    if (!personaggio || catalogo.length === 0) return;
+    const perSlug = new Map(catalogo.map((i) => [i.slug, i]));
+    const attuali = personaggio.incantesimi || [];
+    let cambiato = false;
+    const aggiornati = attuali.map((i) => {
+      const daCatalogo = i.slug ? perSlug.get(i.slug) : null;
+      if (!daCatalogo || i.nomeInglese) return i;
+      cambiato = true;
+      return { ...daCatalogo, id: i.id, preparato: i.preparato };
+    });
+    if (cambiato) aggiornaPersonaggio(personaggioId, { incantesimi: aggiornati });
+  }, [catalogo, personaggio, personaggioId, aggiornaPersonaggio]);
 
   const classiSlug = useMemo(
     () => (personaggio?.identita.classi || []).map((c) => c.slug), [personaggio],
   );
   const risultati = useMemo(() => {
-    const q = ricerca.trim().toLowerCase();
+    const q = normalizzaRicerca(ricerca.trim());
     if (q.length < 2) return [];
     return catalogo
-      .filter((i) => i.nome.toLowerCase().includes(q))
+      .filter((i) => normalizzaRicerca(i.nome).includes(q)
+        || normalizzaRicerca(i.nomeInglese).includes(q))
       .filter((i) => !soloClasse || i.classi.some((c) => classiSlug.includes(c)))
       .slice(0, 30);
   }, [ricerca, soloClasse, classiSlug, catalogo]);
@@ -102,7 +118,7 @@ export default function SpellsSection({ personaggioId }) {
                 <button className="flex-1 text-left min-w-0" onClick={() => setDettaglio(inc)}>
                   <span className={`block truncate ${inc.preparato ? 'text-gray-100' : 'text-gray-500'}`}>{inc.nome}</span>
                   <span className="block text-xs text-gray-500 truncate">
-                    {SCUOLE[inc.scuola] || inc.scuola} • {inc.tempoLancio} • {inc.gittata}
+                    {inc.scuola} • {inc.tempoLancio} • {inc.gittata}
                     {inc.concentrazione ? ' • Concentrazione' : ''}{inc.rituale ? ' • Rituale' : ''}
                   </span>
                 </button>
@@ -118,7 +134,7 @@ export default function SpellsSection({ personaggioId }) {
 
       <div className="border-t border-fantasy-700 pt-3 space-y-2">
         <input value={ricerca} onChange={(e) => setRicerca(e.target.value)}
-          className="fantasy-input w-full" placeholder="Cerca nel catalogo SRD (nome in inglese)…" />
+          className="fantasy-input w-full" placeholder="Cerca nel catalogo SRD (italiano o inglese)…" />
         <label className="flex items-center gap-2 text-xs text-gray-400">
           <input type="checkbox" checked={soloClasse} onChange={(e) => setSoloClasse(e.target.checked)} />
           Solo incantesimi delle mie classi
@@ -128,7 +144,7 @@ export default function SpellsSection({ personaggioId }) {
             <button className="flex-1 text-left min-w-0" onClick={() => setDettaglio(inc)}>
               <span className="block truncate text-gray-100">{inc.nome}</span>
               <span className="block text-xs text-gray-500">
-                {inc.livello === 0 ? 'Trucchetto' : `Livello ${inc.livello}`} • {SCUOLE[inc.scuola] || inc.scuola}
+                {inc.livello === 0 ? 'Trucchetto' : `Livello ${inc.livello}`} • {inc.scuola}
               </span>
             </button>
             <button onClick={() => aggiungiDaCatalogo(inc)} className="fantasy-btn px-2 py-1 text-xs">Aggiungi</button>
@@ -138,13 +154,14 @@ export default function SpellsSection({ personaggioId }) {
           onClick={() => setFormLibero({ nome: '', livello: 1, scuola: '', descrizione: '' })}>
           + Incantesimo libero (homebrew)
         </button>
-        <p className="text-[11px] text-gray-600">Catalogo: SRD 5.1 (2014), CC-BY-4.0, via Open5e. Nomi e descrizioni in inglese.</p>
+        <p className="text-[11px] text-gray-600">Catalogo: SRD 5.1 italiano (2014), Wizards of the Coast, CC-BY-4.0.</p>
       </div>
 
       {dettaglio && (
         <Modale titolo={dettaglio.nome} onChiudi={() => setDettaglio(null)}>
           <div className="text-sm text-gray-300 space-y-2">
-            <p>{dettaglio.livello === 0 ? 'Trucchetto' : `Livello ${dettaglio.livello}`} • {SCUOLE[dettaglio.scuola] || dettaglio.scuola}</p>
+            <p>{dettaglio.livello === 0 ? 'Trucchetto' : `Livello ${dettaglio.livello}`} • {dettaglio.scuola}
+              {dettaglio.nomeInglese ? ` • ${dettaglio.nomeInglese}` : ''}</p>
             <p>Tempo di lancio: {dettaglio.tempoLancio}<br />Gittata: {dettaglio.gittata}<br />
               Componenti: {dettaglio.componenti}<br />
               Durata: {dettaglio.durata}{dettaglio.concentrazione ? ' (concentrazione)' : ''}{dettaglio.rituale ? ' • Rituale' : ''}</p>
@@ -173,7 +190,7 @@ export default function SpellsSection({ personaggioId }) {
             <button className="fantasy-btn w-full" disabled={!formLibero.nome.trim()}
               onClick={() => {
                 salva([...incantesimi, {
-                  id: generaIdUnivoco(), slug: '', scuola: '', tempoLancio: '', gittata: '',
+                  id: generaIdUnivoco(), slug: '', nomeInglese: '', scuola: '', tempoLancio: '', gittata: '',
                   componenti: '', durata: '', concentrazione: false, rituale: false,
                   preparato: true, ...formLibero,
                 }]);

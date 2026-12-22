@@ -16,8 +16,9 @@ in locale nel browser, con export/import JSON per backup e cambio dispositivo.
 - **Passaggio di livello guidato** con multiclasse, incrementi di
   caratteristica o talento, slot e bonus aggiornati secondo le regole.
 - **Riposi breve e lungo guidati** (dadi vita tirati al tavolo).
-- **Incantesimi**: catalogo SRD 2014 (319 incantesimi), preparati, lancio
-  con consumo slot, CD e bonus attacco calcolati, incantesimi liberi.
+- **Incantesimi**: catalogo SRD 5.1 italiano (319 incantesimi, gittate in
+  metri, ricerca anche col nome inglese), preparati, lancio con consumo
+  slot, CD e bonus attacco calcolati, incantesimi liberi.
 - **Zaino**: oggetti, armi e armature da catalogo, monete, peso e
   ingombro, CA da equipaggiamento equipaggiato.
 - Nessun lanciatore di dadi in app: i dadi si tirano veri al tavolo.
@@ -37,12 +38,21 @@ Procedura: lavoro su branch separato, test, Pull Request verso `main`,
 merge e deploy solo dopo approvazione. Il deploy per i test dei giocatori
 va aggiornato sempre allo stesso link.
 
-Rigenerare il catalogo incantesimi: `node scripts/genera-catalogo-incantesimi.mjs`.
+Rigenerare il catalogo incantesimi (richiede `pdftotext` di poppler):
+`node scripts/genera-catalogo-incantesimi.mjs`. Lo script scarica l'SRD 5.1
+italiano ufficiale e abbina i testi agli slug/classi del catalogo SRD di
+Open5e; in alternativa accetta un PDF locale con `SRD_IT_PDF=/percorso.pdf`.
 
 ## Attribuzioni
 
+Questo lavoro include materiale del System Reference Document 5.1 (“SRD 5.1”)
+di Wizards of the Coast LLC disponibile al sito
+https://dnd.wizards.com/it/resources/systems-reference-document. L’SRD 5.1 è
+concesso in licenza sotto l’Attribuzione 4.0 Internazionale di Creative
+Commons disponibile al sito
+https://creativecommons.org/licenses/by/4.0/legalcode.it.
+
 Il catalogo degli incantesimi (`src/data/spellsSrd.json`, generato da
-`scripts/genera-catalogo-incantesimi.mjs`) proviene dal **System Reference
-Document 5.1** di Wizards of the Coast LLC, distribuito con licenza
-[Creative Commons Attribution 4.0 International (CC-BY-4.0)](https://creativecommons.org/licenses/by/4.0/),
-recuperato tramite [Open5e](https://open5e.com/).
+`scripts/genera-catalogo-incantesimi.mjs`) usa i testi dell'SRD 5.1 italiano;
+slug, classi e nomi inglesi di ricerca provengono dal catalogo SRD di
+[Open5e](https://open5e.com/).
