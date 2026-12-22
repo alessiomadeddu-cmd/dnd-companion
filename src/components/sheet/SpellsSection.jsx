@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useCharacterStore, generaIdUnivoco } from '../../store/useCharacterStore';
-import { cdIncantesimi, bonusAttaccoIncantesimi, caratteristicaIncantesimi , formattaBonus } from '../../utils/rules';
+import { cdIncantesimi, bonusAttaccoIncantesimi, caratteristicaIncantesimi, formattaBonus, opzioniSlotLancio, consumaSlotScelto } from '../../utils/rules';
 import { Sezione, Modale, Chip } from '../ui/comuni';
 
 const normalizzaRicerca = (testo) => String(testo || '')
@@ -14,6 +14,7 @@ export default function SpellsSection({ personaggioId }) {
   const [dettaglio, setDettaglio] = useState(null);
   const [formLibero, setFormLibero] = useState(null);
   const [messaggio, setMessaggio] = useState('');
+  const [lancio, setLancio] = useState(null); // incantesimo in attesa di scelta slot
   const [catalogo, setCatalogo] = useState([]);
   const haIncantesimiDaAggiornare = (personaggio?.incantesimi || [])
     .some((i) => i.slug && !i.nomeInglese);
@@ -68,23 +69,20 @@ export default function SpellsSection({ personaggioId }) {
 
   const lancia = (inc) => {
     if (inc.livello === 0) { setMessaggio(`${inc.nome}: trucchetto, nessuno slot consumato.`); return; }
-    // Preferisci lo slot del livello dell'incantesimo, poi livelli superiori, poi Patto
-    const slot = { ...personaggio.slotIncantesimo };
-    for (let liv = inc.livello; liv <= 9; liv++) {
-      if (slot[liv] && slot[liv].slotUsati < slot[liv].slotMax) {
-        slot[liv] = { ...slot[liv], slotUsati: slot[liv].slotUsati + 1 };
-        aggiornaPersonaggio(personaggioId, { slotIncantesimo: slot });
-        setMessaggio(`${inc.nome} lanciato con slot di livello ${liv}.`);
-        return;
-      }
-    }
-    const patto = personaggio.slotPatto;
-    if (patto?.slotMax > 0 && patto.slotUsati < patto.slotMax && patto.livello >= inc.livello) {
-      aggiornaPersonaggio(personaggioId, { slotPatto: { ...patto, slotUsati: patto.slotUsati + 1 } });
-      setMessaggio(`${inc.nome} lanciato con slot del Patto (livello ${patto.livello}).`);
+    if (opzioniSlotLancio(personaggio, inc.livello).length === 0) {
+      setMessaggio('Nessuno slot disponibile per questo incantesimo.');
       return;
     }
-    setMessaggio('Nessuno slot disponibile per questo incantesimo.');
+    // Scelta libera dello slot: upcast volontario anche con slot base liberi
+    setLancio(inc);
+  };
+
+  const confermaLancio = (scelta) => {
+    aggiornaPersonaggio(personaggioId, consumaSlotScelto(personaggio, scelta));
+    setMessaggio(scelta.tipo === 'patto'
+      ? `${lancio.nome} lanciato con slot del Patto (livello ${scelta.livello}).`
+      : `${lancio.nome} lanciato con slot di livello ${scelta.livello}${scelta.livello > lancio.livello ? ' (potenziato)' : ''}.`);
+    setLancio(null);
   };
 
   const perLivello = {};
@@ -156,6 +154,27 @@ export default function SpellsSection({ personaggioId }) {
         </button>
         <p className="text-[11px] text-gray-600">Catalogo: SRD 5.1 italiano (2014), Wizards of the Coast, CC-BY-4.0.</p>
       </div>
+
+      {lancio && (
+        <Modale titolo={`Lancia ${lancio.nome}`} onChiudi={() => setLancio(null)}>
+          <div className="space-y-2">
+            <p className="text-sm text-gray-300">
+              Incantesimo di livello {lancio.livello}. Scegli quale slot consumare:
+              puoi usare uno slot superiore anche se restano slot del livello base.
+            </p>
+            {opzioniSlotLancio(personaggio, lancio.livello).map((opzione) => (
+              <button key={`${opzione.tipo}-${opzione.livello}`}
+                onClick={() => confermaLancio(opzione)}
+                className="fantasy-btn w-full text-left">
+                {opzione.tipo === 'patto'
+                  ? `Slot del Patto livello ${opzione.livello}`
+                  : `Slot livello ${opzione.livello}${opzione.livello > lancio.livello ? ' (potenziato)' : ''}`}
+                {' '}— disponibili {opzione.disponibili}/{opzione.slotMax}
+              </button>
+            ))}
+          </div>
+        </Modale>
+      )}
 
       {dettaglio && (
         <Modale titolo={dettaglio.nome} onChiudi={() => setDettaglio(null)}>

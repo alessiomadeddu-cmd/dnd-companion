@@ -5,6 +5,7 @@ import {
   costoAcquistoPunti, pfLivello1, guadagnoPfLivello, calcolaCA,
   livelloIncantatore, calcolaSlot, soddisfaRequisitiMulticlasse,
   applicaRiposoLungo, applicaRiposoBreve, pesoTotaleKg, dadiVitaTotali,
+  variaSlotDisponibili, slotDisponibili, opzioniSlotLancio, consumaSlotScelto,
 } from './rules.js';
 import { BACKGROUNDS } from './backgrounds.js';
 import { CLASSI, getLivelloSottoclasse } from './classes.js';
@@ -113,4 +114,57 @@ test('dadi vita misti e ingombro', () => {
   assert.deepEqual(dadiVitaTotali([{ slug: 'fighter', livello: 3 }, { slug: 'wizard', livello: 2 }]), { 10: 3, 6: 2 });
   const peso = pesoTotaleKg({ oggetti: [{ pesoKg: 2, quantita: 3 }], monete: { MO: 50 } });
   assert.ok(Math.abs(peso - 6.4536) < 0.001);
+});
+
+test('slot: meno spende, più aggiunge anche oltre il cap, riposo lungo azzera extra', () => {
+  let slot = { slotMax: 2, slotUsati: 0 };
+  slot = variaSlotDisponibili(slot, -1); // meno = spendi
+  assert.equal(slotDisponibili(slot), 1);
+  slot = variaSlotDisponibili(slot, 1); // più = aggiungi
+  slot = variaSlotDisponibili(slot, 1); // oltre il cap (punti stregoneria)
+  assert.equal(slotDisponibili(slot), 3);
+  assert.equal(slot.slotUsati, -1);
+  // il meno non scende sotto 0 disponibili
+  let vuoto = { slotMax: 1, slotUsati: 1 };
+  vuoto = variaSlotDisponibili(vuoto, -1);
+  assert.equal(slotDisponibili(vuoto), 0);
+  // riposo lungo riporta al massimo normale, extra rimossi (anche Patto)
+  const p = {
+    identita: { classi: [{ slug: 'sorcerer', livello: 3 }] },
+    attributi: { hpMax: 20, hpAttuali: 5, hpTemporanei: 0, dadiVitaSpesi: 0 },
+    slotIncantesimo: { 1: slot },
+    slotPatto: { livello: 2, slotMax: 2, slotUsati: -1 },
+    tsMorte: { successi: 0, fallimenti: 0 },
+  };
+  const lungo = applicaRiposoLungo(p);
+  assert.equal(lungo.slotIncantesimo[1].slotUsati, 0);
+  assert.equal(slotDisponibili(lungo.slotIncantesimo[1]), 2);
+  assert.equal(lungo.slotPatto.slotUsati, 0);
+});
+
+test('upcast volontario: scelta libera slot superiore o Patto anche con slot base disponibili', () => {
+  const p = {
+    slotIncantesimo: {
+      1: { slotMax: 4, slotUsati: 1 },   // 3 disponibili livello 1
+      2: { slotMax: 3, slotUsati: 0 },
+      3: { slotMax: 2, slotUsati: -1 },  // extra: 3 disponibili
+      4: { slotMax: 1, slotUsati: 1 },   // esaurito: non proposto
+    },
+    slotPatto: { livello: 3, slotMax: 2, slotUsati: 0 },
+  };
+  const opzioni = opzioniSlotLancio(p, 1);
+  assert.deepEqual(opzioni.map((o) => `${o.tipo}-${o.livello}`),
+    ['slot-1', 'slot-2', 'slot-3', 'patto-3']);
+  assert.equal(opzioni.find((o) => o.livello === 3 && o.tipo === 'slot').disponibili, 3);
+  // consuma proprio lo slot superiore scelto, base intatti
+  const patch = consumaSlotScelto(p, { tipo: 'slot', livello: 2 });
+  assert.equal(patch.slotIncantesimo[2].slotUsati, 1);
+  assert.equal(patch.slotIncantesimo[1].slotUsati, 1);
+  // consuma il Patto
+  const patchPatto = consumaSlotScelto(p, { tipo: 'patto', livello: 3 });
+  assert.equal(patchPatto.slotPatto.slotUsati, 1);
+  // incantesimo di livello 3: niente slot 1-2, Patto sì
+  assert.deepEqual(opzioniSlotLancio(p, 3).map((o) => `${o.tipo}-${o.livello}`),
+    ['slot-3', 'patto-3']);
+  assert.deepEqual(opzioniSlotLancio(p, 0), []);
 });
