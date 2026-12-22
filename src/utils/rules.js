@@ -149,6 +149,53 @@ export const calcolaSlot = (classi = [], slotAttuali = {}, pattoAttuale = null) 
 const slotMezzo = (liv) => ({ 2: { 1: 2 }, 3: { 1: 3 }, 4: { 1: 3 }, 5: { 1: 4, 2: 2 }, 6: { 1: 4, 2: 2 }, 7: { 1: 4, 2: 3 }, 8: { 1: 4, 2: 3 }, 9: { 1: 4, 2: 3, 3: 2 }, 10: { 1: 4, 2: 3, 3: 2 }, 11: { 1: 4, 2: 3, 3: 3 }, 12: { 1: 4, 2: 3, 3: 3 }, 13: { 1: 4, 2: 3, 3: 3, 4: 1 }, 14: { 1: 4, 2: 3, 3: 3, 4: 1 }, 15: { 1: 4, 2: 3, 3: 3, 4: 2 }, 16: { 1: 4, 2: 3, 3: 3, 4: 2 }, 17: { 1: 4, 2: 3, 3: 3, 4: 3, 5: 1 }, 18: { 1: 4, 2: 3, 3: 3, 4: 3, 5: 1 }, 19: { 1: 4, 2: 3, 3: 3, 4: 3, 5: 2 }, 20: { 1: 4, 2: 3, 3: 3, 4: 3, 5: 2 } }[liv] || {});
 const slotTerzo = (liv) => ({ 3: { 1: 2 }, 4: { 1: 3 }, 5: { 1: 3 }, 6: { 1: 3 }, 7: { 1: 4, 2: 2 }, 8: { 1: 4, 2: 2 }, 9: { 1: 4, 2: 2 }, 10: { 1: 4, 2: 3 }, 11: { 1: 4, 2: 3 }, 12: { 1: 4, 2: 3 }, 13: { 1: 4, 2: 3, 3: 2 }, 14: { 1: 4, 2: 3, 3: 2 }, 15: { 1: 4, 2: 3, 3: 2 }, 16: { 1: 4, 2: 3, 3: 3 }, 17: { 1: 4, 2: 3, 3: 3 }, 18: { 1: 4, 2: 3, 3: 3 }, 19: { 1: 4, 2: 3, 3: 3, 4: 1 }, 20: { 1: 4, 2: 3, 3: 3, 4: 1 } }[liv] || {});
 
+/**
+ * Varia gli slot DISPONIBILI: delta -1 = spendi uno slot, +1 = aggiungine uno.
+ * Il più può superare il massimo di tabella (es. stregone che crea slot con
+ * i punti stregoneria): slotUsati può diventare negativo = slot extra.
+ * Il meno non scende sotto 0 disponibili. Il riposo lungo azzera gli extra.
+ */
+export const variaSlotDisponibili = (slot, delta) => ({
+  ...slot,
+  slotUsati: Math.min(slot.slotMax, (slot.slotUsati || 0) - delta),
+});
+export const slotDisponibili = (slot) => (slot?.slotMax || 0) - (slot?.slotUsati || 0);
+
+/**
+ * Slot utilizzabili per lanciare un incantesimo: tutti i livelli >= livello
+ * dell'incantesimo con almeno uno slot disponibile (extra inclusi), più il
+ * Patto se applicabile. Scelta libera: upcast volontario anche se restano
+ * slot del livello base.
+ */
+export const opzioniSlotLancio = (p, livelloIncantesimo) => {
+  if (!livelloIncantesimo) return [];
+  const opzioni = [];
+  for (let liv = livelloIncantesimo; liv <= 9; liv++) {
+    const slot = p.slotIncantesimo?.[liv];
+    if (slot && slotDisponibili(slot) > 0) {
+      opzioni.push({ tipo: 'slot', livello: liv, disponibili: slotDisponibili(slot), slotMax: slot.slotMax });
+    }
+  }
+  const patto = p.slotPatto;
+  if (patto?.livello >= livelloIncantesimo && slotDisponibili(patto) > 0) {
+    opzioni.push({ tipo: 'patto', livello: patto.livello, disponibili: slotDisponibili(patto), slotMax: patto.slotMax });
+  }
+  return opzioni;
+};
+
+/** Consuma lo slot scelto: restituisce la patch da applicare al personaggio. */
+export const consumaSlotScelto = (p, scelta) => {
+  if (scelta.tipo === 'patto') {
+    return { slotPatto: variaSlotDisponibili(p.slotPatto, -1) };
+  }
+  return {
+    slotIncantesimo: {
+      ...p.slotIncantesimo,
+      [scelta.livello]: variaSlotDisponibili(p.slotIncantesimo[scelta.livello], -1),
+    },
+  };
+};
+
 // --- Multiclasse / livelli ---
 export const livelloTotale = (classi = []) => classi.reduce((t, c) => t + (c.livello || 0), 0);
 

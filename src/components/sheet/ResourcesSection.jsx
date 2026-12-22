@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useCharacterStore } from '../../store/useCharacterStore';
+import { variaSlotDisponibili, slotDisponibili } from '../../utils/rules';
 
 export default function ResourcesSection({ personaggioId }) {
   const aggiornaPersonaggio = useCharacterStore((state) => state.aggiornaPersonaggio);
@@ -14,14 +15,16 @@ export default function ResourcesSection({ personaggioId }) {
     });
   };
 
-  const aggiornaSlot = (livello, campo, delta) => {
+  // Meno = spendi uno slot, più = aggiungine uno (anche oltre il massimo,
+  // es. slot creati con i punti stregoneria). Vedi variaSlotDisponibili.
+  const aggiornaSlot = (livello, deltaDisponibili) => {
     const slot = personaggio.slotIncantesimo[livello];
-    const nuovoValore = Math.max(0, Math.min(slot.slotMax, slot[campo] + delta));
-    
-    const nuoviSlot = { ...personaggio.slotIncantesimo };
-    nuoviSlot[livello] = { ...slot, [campo]: nuovoValore };
-    
-    aggiornaPersonaggio(personaggioId, { slotIncantesimo: nuoviSlot });
+    aggiornaPersonaggio(personaggioId, {
+      slotIncantesimo: { ...personaggio.slotIncantesimo, [livello]: variaSlotDisponibili(slot, deltaDisponibili) },
+    });
+  };
+  const aggiornaSlotPatto = (deltaDisponibili) => {
+    aggiornaPersonaggio(personaggioId, { slotPatto: variaSlotDisponibili(personaggio.slotPatto, deltaDisponibili) });
   };
 
   const aggiornaTSMorte = (tipo, delta) => {
@@ -79,7 +82,8 @@ export default function ResourcesSection({ personaggioId }) {
           </div>
 
           <div className="md:col-span-1 bg-fantasy-900 p-4 rounded-lg border border-fantasy-700">
-            <label className="block text-xs text-gray-400 uppercase mb-3 text-center">Slot Incantesimo</label>
+            <label className="block text-xs text-gray-400 uppercase mb-1 text-center">Slot Incantesimo</label>
+            <p className="text-[11px] text-gray-500 text-center mb-3">− spendi · + aggiungi, anche oltre il massimo</p>
             <div className="space-y-2 max-h-40 overflow-y-auto">
               {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((livello) => {
                 const slot = personaggio.slotIncantesimo[livello];
@@ -88,9 +92,16 @@ export default function ResourcesSection({ personaggioId }) {
                   <div key={livello} className="flex items-center justify-between text-sm">
                     <span className="text-gray-400 w-12">{livello}° Liv</span>
                     <div className="flex items-center gap-2">
-                      <button onClick={() => aggiornaSlot(livello, 'slotUsati', -1)} className="text-gray-400 hover:text-white px-1">-</button>
-                      <span className="text-white font-bold w-8 text-center">{slot.slotMax - slot.slotUsati}/{slot.slotMax}</span>
-                      <button onClick={() => aggiornaSlot(livello, 'slotUsati', 1)} className="text-gray-400 hover:text-white px-1">+</button>
+                      <button onClick={() => aggiornaSlot(livello, -1)} disabled={slotDisponibili(slot) <= 0}
+                        aria-label={`Spendi uno slot di livello ${livello}`} title="Spendi uno slot"
+                        className="text-gray-400 hover:text-white px-2 py-0.5 disabled:opacity-30">−</button>
+                      <span className={`font-bold w-10 text-center ${slotDisponibili(slot) > slot.slotMax ? 'text-fantasy-gold' : 'text-white'}`}
+                        title={slotDisponibili(slot) > slot.slotMax ? 'Slot extra oltre il massimo' : 'Disponibili / massimo'}>
+                        {slotDisponibili(slot)}/{slot.slotMax}
+                      </span>
+                      <button onClick={() => aggiornaSlot(livello, 1)}
+                        aria-label={`Aggiungi uno slot di livello ${livello}, anche oltre il massimo`} title="Aggiungi uno slot (anche oltre il massimo)"
+                        className="text-gray-400 hover:text-white px-2 py-0.5">+</button>
                     </div>
                   </div>
                 );
@@ -99,9 +110,15 @@ export default function ResourcesSection({ personaggioId }) {
                 <div className="flex items-center justify-between text-sm border-t border-fantasy-700 pt-2">
                   <span className="text-fantasy-gold">Patto {personaggio.slotPatto.livello}°</span>
                   <div className="flex items-center gap-2">
-                    <button onClick={() => aggiornaPersonaggio(personaggioId, { slotPatto: { ...personaggio.slotPatto, slotUsati: Math.max(0, personaggio.slotPatto.slotUsati - 1) } })} className="text-gray-400 hover:text-white px-1">-</button>
-                    <span className="text-white font-bold w-8 text-center">{personaggio.slotPatto.slotMax - personaggio.slotPatto.slotUsati}/{personaggio.slotPatto.slotMax}</span>
-                    <button onClick={() => aggiornaPersonaggio(personaggioId, { slotPatto: { ...personaggio.slotPatto, slotUsati: Math.min(personaggio.slotPatto.slotMax, personaggio.slotPatto.slotUsati + 1) } })} className="text-gray-400 hover:text-white px-1">+</button>
+                    <button onClick={() => aggiornaSlotPatto(-1)} disabled={slotDisponibili(personaggio.slotPatto) <= 0}
+                      aria-label="Spendi uno slot del Patto" title="Spendi uno slot"
+                      className="text-gray-400 hover:text-white px-2 py-0.5 disabled:opacity-30">−</button>
+                    <span className={`font-bold w-10 text-center ${slotDisponibili(personaggio.slotPatto) > personaggio.slotPatto.slotMax ? 'text-fantasy-gold' : 'text-white'}`}>
+                      {slotDisponibili(personaggio.slotPatto)}/{personaggio.slotPatto.slotMax}
+                    </span>
+                    <button onClick={() => aggiornaSlotPatto(1)}
+                      aria-label="Aggiungi uno slot del Patto, anche oltre il massimo" title="Aggiungi uno slot (anche oltre il massimo)"
+                      className="text-gray-400 hover:text-white px-2 py-0.5">+</button>
                   </div>
                 </div>
               )}

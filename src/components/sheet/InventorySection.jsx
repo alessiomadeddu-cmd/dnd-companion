@@ -13,6 +13,7 @@ export default function InventorySection({ personaggioId }) {
   const aggiornaPersonaggio = useCharacterStore((s) => s.aggiornaPersonaggio);
   const personaggio = useCharacterStore((s) => s.personaggi.find((p) => p.id === personaggioId));
   const [ricerca, setRicerca] = useState('');
+  const [categoria, setCategoria] = useState('arma');
   const [formLibero, setFormLibero] = useState(null);
 
   const catalogo = useMemo(() => [
@@ -22,9 +23,11 @@ export default function InventorySection({ personaggioId }) {
   ], []);
   const risultati = useMemo(() => {
     const q = ricerca.trim().toLowerCase();
-    if (q.length < 2) return [];
-    return catalogo.filter((o) => o.nome.toLowerCase().includes(q)).slice(0, 20);
-  }, [ricerca, catalogo]);
+    return catalogo
+      .filter((o) => categoria === 'tutti' || o.tipo === categoria)
+      .filter((o) => q.length < 2 || o.nome.toLowerCase().includes(q))
+      .slice(0, 30);
+  }, [ricerca, catalogo, categoria]);
 
   if (!personaggio) return null;
   const { oggetti, monete } = personaggio.equipaggiamento;
@@ -53,6 +56,10 @@ export default function InventorySection({ personaggioId }) {
         id: generaIdUnivoco(), slug: voce.slug || '', nome: voce.nome, quantita: 1,
         pesoKg: voce.pesoKg || 0, costoMo: voce.costoMo || 0, tipo: voce.tipo,
         equipaggiato: false, note: '',
+        ...(voce.tipo === 'arma' ? {
+          danno: voce.danno, tipoDanno: voce.tipoDanno,
+          categoriaArma: voce.categoria, proprieta: voce.proprieta || [],
+        } : {}),
       }]);
     }
     setRicerca('');
@@ -68,7 +75,11 @@ export default function InventorySection({ personaggioId }) {
     });
     let azioni = personaggio.azioni;
     if (oggetto.tipo === 'arma' && !oggetto.equipaggiato) {
-      const arma = ARMI.find((a) => a.slug === oggetto.slug);
+      const armaCatalogo = ARMI.find((a) => a.slug === oggetto.slug);
+      const arma = armaCatalogo || (oggetto.danno ? {
+        nome: oggetto.nome, danno: oggetto.danno, tipoDanno: oggetto.tipoDanno || '',
+        categoria: oggetto.categoriaArma || '', proprieta: oggetto.proprieta || [],
+      } : null);
       if (arma && !azioni.some((a) => a.nomeArma === arma.nome)) {
         const modFor = calcolaModificatore(calcolaPunteggioTotale(personaggio.caratteristiche.FOR));
         const modDes = calcolaModificatore(calcolaPunteggioTotale(personaggio.caratteristiche.DES));
@@ -125,7 +136,7 @@ export default function InventorySection({ personaggioId }) {
             <div className="flex-1 min-w-0">
               <span className="block truncate text-gray-100">{o.nome}</span>
               <span className="block text-xs text-gray-500">
-                {o.tipo} • {(o.pesoKg * o.quantita).toFixed(1)} kg{o.note ? ` • ${o.note}` : ''}
+                {o.tipo}{o.tipo === 'arma' && o.danno ? ` • ${o.danno} ${o.tipoDanno || ''}` : ''} • {(o.pesoKg * o.quantita).toFixed(1)} kg{o.note ? ` • ${o.note}` : ''}
               </span>
             </div>
             <div className="flex items-center gap-1">
@@ -141,8 +152,18 @@ export default function InventorySection({ personaggioId }) {
       </div>
 
       <div className="border-t border-fantasy-700 pt-3 space-y-2">
+        <p className="text-sm text-gray-300">Aggiungi all'equipaggiamento:</p>
+        <div className="flex flex-wrap gap-2">
+          {[['arma', '⚔ Armi'], ['armatura', 'Armature'], ['oggetto', 'Oggetti'], ['tutti', 'Tutti']].map(([val, label]) => (
+            <button key={val} onClick={() => setCategoria(val)}
+              aria-pressed={categoria === val}
+              className={`fantasy-btn px-3 py-1 text-sm ${categoria === val ? 'bg-fantasy-gold text-fantasy-900 font-bold' : ''}`}>
+              {label}
+            </button>
+          ))}
+        </div>
         <input value={ricerca} onChange={(e) => setRicerca(e.target.value)}
-          className="fantasy-input w-full" placeholder="Cerca armatura, arma o oggetto…" />
+          className="fantasy-input w-full" placeholder="Cerca per nome (facoltativo)…" />
         {risultati.map((voce) => (
           <div key={`${voce.tipo}-${voce.slug}`} className="flex items-center gap-2 bg-fantasy-900 border border-fantasy-700 rounded p-2">
             <div className="flex-1 min-w-0">
@@ -154,30 +175,72 @@ export default function InventorySection({ personaggioId }) {
             <button onClick={() => aggiungi(voce)} className="fantasy-btn px-2 py-1 text-xs">Aggiungi</button>
           </div>
         ))}
-        <button className="text-fantasy-gold text-sm underline"
-          onClick={() => setFormLibero({ nome: '', quantita: 1, pesoKg: 0, note: '' })}>
-          + Oggetto libero
-        </button>
+        <div className="flex flex-wrap gap-4">
+          <button className="text-fantasy-gold text-sm underline"
+            onClick={() => setFormLibero({ tipo: 'arma', nome: '', quantita: 1, pesoKg: 0, note: '', danno: '1d8', tipoDanno: 'tagliente', categoriaArma: 'mischia', proprietaTesto: '' })}>
+            + Arma libera / personalizzata
+          </button>
+          <button className="text-fantasy-gold text-sm underline"
+            onClick={() => setFormLibero({ tipo: 'oggetto', nome: '', quantita: 1, pesoKg: 0, note: '' })}>
+            + Oggetto libero
+          </button>
+        </div>
+        <p className="text-[11px] text-gray-500">Le armi aggiunte si equipaggiano con la casella Eq. e creano l'attacco in Azioni.</p>
       </div>
 
       {formLibero && (
-        <Modale titolo="Oggetto libero" onChiudi={() => setFormLibero(null)}>
+        <Modale titolo={formLibero.tipo === 'arma' ? 'Arma libera / personalizzata' : 'Oggetto libero'} onChiudi={() => setFormLibero(null)}>
           <div className="space-y-3">
             <input value={formLibero.nome} onChange={(e) => setFormLibero({ ...formLibero, nome: e.target.value })}
-              className="fantasy-input w-full" placeholder="Nome oggetto" />
+              className="fantasy-input w-full" placeholder={formLibero.tipo === 'arma' ? 'Nome arma (es. Spada di famiglia)' : 'Nome oggetto'} />
             <div className="grid grid-cols-2 gap-3">
               <CampoNumero label="Quantità" valore={formLibero.quantita} min={1}
                 onChange={(v) => setFormLibero({ ...formLibero, quantita: v })} />
               <CampoNumero label="Peso (kg)" valore={formLibero.pesoKg} min={0}
                 onChange={(v) => setFormLibero({ ...formLibero, pesoKg: v })} />
             </div>
+            {formLibero.tipo === 'arma' && (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="text-xs text-gray-400">Danno
+                    <input value={formLibero.danno} onChange={(e) => setFormLibero({ ...formLibero, danno: e.target.value })}
+                      className="fantasy-input w-full" placeholder="1d8" />
+                  </label>
+                  <label className="text-xs text-gray-400">Tipo di danno
+                    <input value={formLibero.tipoDanno} onChange={(e) => setFormLibero({ ...formLibero, tipoDanno: e.target.value })}
+                      className="fantasy-input w-full" placeholder="tagliente" />
+                  </label>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="text-xs text-gray-400">Categoria
+                    <select value={formLibero.categoriaArma} onChange={(e) => setFormLibero({ ...formLibero, categoriaArma: e.target.value })}
+                      className="fantasy-input w-full">
+                      <option value="mischia">Mischia (FOR)</option>
+                      <option value="distanza">Distanza (DES)</option>
+                      <option value="accurata">Accurata (FOR o DES)</option>
+                    </select>
+                  </label>
+                  <label className="text-xs text-gray-400">Proprietà
+                    <input value={formLibero.proprietaTesto} onChange={(e) => setFormLibero({ ...formLibero, proprietaTesto: e.target.value })}
+                      className="fantasy-input w-full" placeholder="es. versatile, magica +1" />
+                  </label>
+                </div>
+              </>
+            )}
             <input value={formLibero.note} onChange={(e) => setFormLibero({ ...formLibero, note: e.target.value })}
               className="fantasy-input w-full" placeholder="Note (facoltativo)" />
             <button className="fantasy-btn w-full" disabled={!formLibero.nome.trim()}
               onClick={() => {
+                const { proprietaTesto, ...resto } = formLibero;
                 salvaOggetti([...oggetti, {
-                  id: generaIdUnivoco(), slug: '', tipo: 'oggetto', equipaggiato: false,
-                  costoMo: 0, ...formLibero,
+                  id: generaIdUnivoco(), slug: '', equipaggiato: false,
+                  costoMo: 0, ...resto,
+                  ...(formLibero.tipo === 'arma' ? {
+                    proprieta: [
+                      ...(formLibero.categoriaArma === 'accurata' ? ['accurata'] : []),
+                      ...(proprietaTesto || '').split(',').map((x) => x.trim()).filter(Boolean),
+                    ],
+                  } : {}),
                   quantita: Number(formLibero.quantita) || 1, pesoKg: Number(formLibero.pesoKg) || 0,
                 }]);
                 setFormLibero(null);
