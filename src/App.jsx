@@ -1,6 +1,7 @@
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import HomePage from './pages/HomePage';
 import CharacterSheet from './pages/CharacterSheet';
+import CreationWizard from './pages/CreationWizard';
 
 function App() {
   return (
@@ -11,6 +12,7 @@ function App() {
           <Route path="/" element={<HomePage />} />
           
           {/* Rotta per la Scheda Personaggio (per ora vuota) */}
+          <Route path="/crea" element={<CreationWizard />} />
           <Route path="/personaggio/:id" element={<CharacterSheet />} />
         </Routes>
       </div>

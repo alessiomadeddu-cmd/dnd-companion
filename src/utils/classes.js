@@ -1,5 +1,5 @@
 // Mappa locale completa delle Classi e Sottoclassi D&D 5e
-// Tutte le sottoclassi sono selezionabili dal livello 3
+// Livelli di scelta sottoclasse secondo regole 2014: chierico/druido/mago 2, stregone/warlock 1, altri 3
 export const CLASSI = {
   artificer: {
     slug: 'artificer',
@@ -42,7 +42,7 @@ export const CLASSI = {
   cleric: {
     slug: 'cleric',
     nome: 'Chierico',
-    livelloSottoclasse: 3,
+    livelloSottoclasse: 2,
     sottoclassi: [
       { slug: 'life', nome: 'Dominio della Vita' },
       { slug: 'light', nome: 'Dominio della Luce' },
@@ -62,7 +62,7 @@ export const CLASSI = {
   druid: {
     slug: 'druid',
     nome: 'Druido',
-    livelloSottoclasse: 3,
+    livelloSottoclasse: 2,
     sottoclassi: [
       { slug: 'land', nome: 'Circolo della Terra' },
       { slug: 'moon', nome: 'Circolo della Luna' },
@@ -106,7 +106,7 @@ export const CLASSI = {
   wizard: {
     slug: 'wizard',
     nome: 'Mago',
-    livelloSottoclasse: 3,
+    livelloSottoclasse: 2,
     sottoclassi: [
       { slug: 'abjuration', nome: 'Scuola di Abiurazione' },
       { slug: 'conjuration', nome: 'Scuola di Conjurazione' },
@@ -170,7 +170,7 @@ export const CLASSI = {
   sorcerer: {
     slug: 'sorcerer',
     nome: 'Stregone',
-    livelloSottoclasse: 3,
+    livelloSottoclasse: 1,
     sottoclassi: [
       { slug: 'draconic', nome: 'Discendenza Draconica' },
       { slug: 'wild-magic', nome: 'Magia Selvaggia' },
@@ -184,7 +184,7 @@ export const CLASSI = {
   warlock: {
     slug: 'warlock',
     nome: 'Warlock',
-    livelloSottoclasse: 3,
+    livelloSottoclasse: 1,
     sottoclassi: [
       { slug: 'fiend', nome: "L'Immondo" },
       { slug: 'great-old-one', nome: 'Il Grande Antico' },
@@ -227,7 +227,7 @@ export const getSottoclassiForClasse = (classeSlug) => {
 
 /**
  * Restituisce il livello in cui si sceglie la sottoclasse
- * (Ora sempre 3 per tutte le classi)
+ * Secondo le regole 2014 (1, 2 o 3 a seconda della classe)
  */
 export const getLivelloSottoclasse = (classeSlug) => {
   const classe = CLASSI[classeSlug];

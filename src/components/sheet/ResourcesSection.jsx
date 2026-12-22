@@ -95,7 +95,17 @@ export default function ResourcesSection({ personaggioId }) {
                   </div>
                 );
               })}
-              {Object.values(personaggio.slotIncantesimo).every(s => s.slotMax === 0) && (
+              {personaggio.slotPatto?.slotMax > 0 && (
+                <div className="flex items-center justify-between text-sm border-t border-fantasy-700 pt-2">
+                  <span className="text-fantasy-gold">Patto {personaggio.slotPatto.livello}°</span>
+                  <div className="flex items-center gap-2">
+                    <button onClick={() => aggiornaPersonaggio(personaggioId, { slotPatto: { ...personaggio.slotPatto, slotUsati: Math.max(0, personaggio.slotPatto.slotUsati - 1) } })} className="text-gray-400 hover:text-white px-1">-</button>
+                    <span className="text-white font-bold w-8 text-center">{personaggio.slotPatto.slotMax - personaggio.slotPatto.slotUsati}/{personaggio.slotPatto.slotMax}</span>
+                    <button onClick={() => aggiornaPersonaggio(personaggioId, { slotPatto: { ...personaggio.slotPatto, slotUsati: Math.min(personaggio.slotPatto.slotMax, personaggio.slotPatto.slotUsati + 1) } })} className="text-gray-400 hover:text-white px-1">+</button>
+                  </div>
+                </div>
+              )}
+              {Object.values(personaggio.slotIncantesimo).every(s => s.slotMax === 0) && !(personaggio.slotPatto?.slotMax > 0) && (
                 <p className="text-gray-600 text-xs text-center">Nessuno slot configurato</p>
               )}
             </div>
