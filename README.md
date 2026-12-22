@@ -1,16 +1,48 @@
-# React + Vite
+# D&D Companion
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Web app (PWA) in italiano per schede personaggio di **Dungeons & Dragons
+quinta edizione originale (2014)**. Ogni giocatore ha la sua scheda sul
+proprio dispositivo (PC, smartphone, tablet, iOS/Android): i dati restano
+in locale nel browser, con export/import JSON per backup e cambio dispositivo.
 
-Currently, two official plugins are available:
+## Funzioni
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Creazione guidata** passo passo: razza (catalogo PHB 2014 completo,
+  orco extra, scelte libere/homebrew), classe, background, punteggi
+  (serie standard, acquisto punti o 4d6 scarta il più basso tirati al
+  tavolo), abilità, PF e CA con formule indicate dall'app.
+- **Scheda completa**: caratteristiche, tiri salvezza, abilità, condizioni,
+  azioni e attacchi, risorse e slot (incluso slot del Patto del warlock).
+- **Passaggio di livello guidato** con multiclasse, incrementi di
+  caratteristica o talento, slot e bonus aggiornati secondo le regole.
+- **Riposi breve e lungo guidati** (dadi vita tirati al tavolo).
+- **Incantesimi**: catalogo SRD 2014 (319 incantesimi), preparati, lancio
+  con consumo slot, CD e bonus attacco calcolati, incantesimi liberi.
+- **Zaino**: oggetti, armi e armature da catalogo, monete, peso e
+  ingombro, CA da equipaggiamento equipaggiato.
+- Nessun lanciatore di dadi in app: i dadi si tirano veri al tavolo.
+- App master e sincronizzazione: non previste per ora.
 
-## React Compiler
+## Sviluppo
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+```bash
+npm install
+npm run dev      # sviluppo
+npm test         # test regole e migrazione (node:test)
+npm run lint
+npm run build    # build PWA in dist/
+```
 
-## Expanding the ESLint configuration
+Procedura: lavoro su branch separato, test, Pull Request verso `main`,
+merge e deploy solo dopo approvazione. Il deploy per i test dei giocatori
+va aggiornato sempre allo stesso link.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Rigenerare il catalogo incantesimi: `node scripts/genera-catalogo-incantesimi.mjs`.
+
+## Attribuzioni
+
+Il catalogo degli incantesimi (`src/data/spellsSrd.json`, generato da
+`scripts/genera-catalogo-incantesimi.mjs`) proviene dal **System Reference
+Document 5.1** di Wizards of the Coast LLC, distribuito con licenza
+[Creative Commons Attribution 4.0 International (CC-BY-4.0)](https://creativecommons.org/licenses/by/4.0/),
+recuperato tramite [Open5e](https://open5e.com/).
